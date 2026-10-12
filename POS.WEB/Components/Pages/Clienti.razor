@@ -1,0 +1,78 @@
+﻿@page "/clienti"
+@rendermode InteractiveServer
+@using aplicatie
+@using entitati
+@inject ClientManager cM
+
+<PageTitle>Clienți POS</PageTitle>
+
+<h2>Gestiune Clienți</h2>
+
+<button class="btn btn-primary mb-3" @onclick="ShowForm">
+    + Adaugă Client
+</button>
+
+@if (showForm)
+{
+    <div class="card p-3 mb-3">
+        <input class="form-control mb-2" placeholder="Nume Client" @bind="nume" />
+        <input class="form-control mb-2" placeholder="Vârstă" @bind="varsta" type="number" />
+        <button class="btn btn-success" @onclick="AdaugaClient">Salvează</button>
+        <button class="btn btn-secondary ms-2" @onclick="() => showForm = false">Anulează</button>
+    </div>
+}
+
+@if (clienti.Count == 0)
+{
+    <p>Nu există clienți înregistrați.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Nume</th>
+                <th>Vârstă</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in clienti)
+            {
+                <tr>
+                    <td>@c.ID</td>
+                    <td>@c.Nume</td>
+                    <td>@c.Varsta ani</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Client> clienti = new();
+    private bool showForm = false;
+    private string nume = "";
+    private int varsta = 0;
+
+    protected override void OnInitialized()
+    {
+        clienti = cM.GetClienti();
+    }
+
+    private void ShowForm()
+    {
+        showForm = true;
+    }
+
+    private void AdaugaClient()
+    {
+        var c = new Client(
+            clienti.Count + 1,
+            nume,
+            varsta
+        );
+        clienti.Add(c);
+        showForm = false;
+    }
+}

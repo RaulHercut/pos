@@ -1,0 +1,335 @@
+﻿@page "/pachete"
+@rendermode InteractiveServer
+@using aplicatie
+@using entitati
+@using System.IO
+@using System.Xml.Linq
+@using System.Linq
+@inject PacheteManager pkM
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+
+<PageTitle>Pachete POS</PageTitle>
+
+<h2>Gestiune Pachete</h2>
+
+<div class="mb-4 p-3 bg-light border rounded">
+    <h4>Actiuni date</h4>
+    <button class="btn btn-info me-2" @onclick="IncarcaDinXmlManual">Load din XML</button>
+    <button class="btn btn-warning" @onclick="SalveazaInXml">Save in XML</button>
+</div>
+
+<div class="mb-4 p-3 bg-light border rounded d-flex align-items-center gap-3">
+    <strong>Cautare:</strong>
+    <input class="form-control w-25" placeholder="Text cautat..." @bind="filtruText" />
+    <select class="form-select w-25" @bind="filtruCriteriu">
+        <option value="Nume">Dupa Nume</option>
+        <option value="Categorie">Dupa Categorie</option>
+        <option value="Pret">Dupa Pret (Max)</option>
+    </select>
+    <button class="btn btn-secondary" @onclick="AplicaFiltru">Filtreaza</button>
+    <button class="btn btn-outline-secondary" @onclick="ReseteazaFiltru">Reseteaza</button>
+</div>
+
+<button class="btn btn-primary mb-3" @onclick="ShowAddForm">
+    + Adauga Pachet
+</button>
+
+@if (showForm)
+{
+    <div class="card p-3 mb-4 border-primary">
+        <h4>@(isEditMode ? "Modifică Pachetul" : "Adaugă Pachet Nou")</h4>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label>Denumire</label>
+                <input class="form-control" placeholder="Denumire Pachet" @bind="denumire" />
+            </div>
+            <div class="col-md-2">
+                <label>Cod Intern</label>
+                <input class="form-control" placeholder="Cod Intern" @bind="codIntern" type="number" />
+            </div>
+            <div class="col-md-2">
+                <label>Preț</label>
+                <input class="form-control" placeholder="Pret" @bind="pret" type="number" />
+            </div>
+            <div class="col-md-3">
+                <label>Categorie</label>
+                <input class="form-control" placeholder="Categorie" @bind="categorie" list="categoriiList" />
+                <datalist id="categoriiList">
+                    <option value="Promotional"></option>
+                    <option value="Standard"></option>
+                    <option value="Premium"></option>
+                </datalist>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-success w-100" @onclick="SalveazaPachet">Salveaza</button>
+            </div>
+        </div>
+        <div class="mt-2">
+            <button class="btn btn-secondary btn-sm" @onclick="AscundeFormular">Anuleaza</button>
+        </div>
+    </div>
+}
+
+<div class="row">
+    <div class="col-md-8">
+        @if (pacheteAfisate.Count == 0)
+        {
+            <p class="alert alert-warning">Nu exista pachete conform criteriilor...</p>
+        }
+        else
+        {
+            <table class="table table-striped table-hover border">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Id</th>
+                        <th>Denumire</th>
+                        <th>Cod</th>
+                        <th>Pret</th>
+                        <th>Categorie</th>
+                        <th>Actiuni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pk in pacheteAfisate)
+                    {
+                        <tr class="@(pachetSelectat?.ID == pk.ID ? "table-active" : "")">
+                            <td>@pk.ID</td>
+                            <td>@pk.Denumire</td>
+                            <td>@pk.CodIntern</td>
+                            <td>@pk.Pret RON</td>
+                            <td>@pk.Categorie</td>
+                            <td>
+                                <button class="btn btn-sm btn-info me-1" @onclick="() => SelecteazaPachet(pk)" title="Vezi componente">Detalii</button>
+                                <button class="btn btn-sm btn-warning me-1" @onclick="() => EditeazaPachet(pk)" title="Modifica">Editeaza</button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => StergePachet(pk)" title="Sterge">X</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-info">
+            <div class="card-header bg-info text-white">
+                <strong>Componente Pachet</strong>
+            </div>
+            <div class="card-body">
+                @if (pachetSelectat == null)
+                {
+                    <p class="text-muted">Selecteaza un pachet din lista (Detalii) pentru a-i vedea continutul.</p>
+                }
+                else
+                {
+                    <h5 class="card-title">@pachetSelectat.Denumire (ID: @pachetSelectat.ID)</h5>
+                    <hr />
+                    <select class="form-select" size="8" aria-label="Componente pachet">
+                        <option disabled>-- Componentele vor aparea aici --</option>
+                        <option>Exemplu Produs 1 (100 RON)</option>
+                        <option>Exemplu Serviciu 1 (50 RON)</option>
+                    </select>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Pachet> pacheteAfisate = new();
+    private Pachet pachetSelectat;
+
+    // Variabile formular
+    private bool showForm = false;
+    private bool isEditMode = false;
+    private int editId = 0;
+
+    private string denumire = "";
+    private int codIntern = 0;
+    private int pret = 0;
+    private string categorie = "";
+
+    // Variabile filtrare
+    private string filtruText = "";
+    private string filtruCriteriu = "Nume";
+
+    protected override void OnInitialized()
+    {
+        if (!pkM.pachete.Any())
+        {
+            IncarcaPacheteDinXml();
+        }
+        ActualizeazaListaLocala();
+    }
+
+    // --- LOGICA CRUD ---
+
+    private void ActualizeazaListaLocala()
+    {
+        pacheteAfisate = pkM.pachete.ToList();
+    }
+
+    private void ShowAddForm()
+    {
+        isEditMode = false;
+        ResetForm();
+        showForm = true;
+    }
+
+    private void AscundeFormular()
+    {
+        showForm = false;
+    }
+
+    private void ResetForm()
+    {
+        denumire = "";
+        codIntern = 0;
+        pret = 0;
+        categorie = "";
+    }
+
+    private void SalveazaPachet()
+    {
+        if (isEditMode)
+        {
+            var pachetModificat = pkM.pachete.FirstOrDefault(p => p.ID == editId);
+            if (pachetModificat != null)
+            {
+                pachetModificat.Denumire = denumire;
+                pachetModificat.CodIntern = codIntern;
+                pachetModificat.Pret = pret;
+                pachetModificat.Categorie = categorie;
+            }
+        }
+        else
+        {
+            int nouId = pkM.pachete.Any() ? pkM.pachete.Max(p => p.ID) + 1 : 2000;
+            var pk = new Pachet(nouId, denumire, codIntern, pret, categorie);
+            pkM.pachete.Add(pk);
+        }
+
+        ActualizeazaListaLocala();
+        AscundeFormular();
+    }
+
+    private void EditeazaPachet(Pachet pk)
+    {
+        isEditMode = true;
+        editId = pk.ID;
+        denumire = pk.Denumire;
+        codIntern = pk.CodIntern;
+        pret = pk.Pret;
+        categorie = pk.Categorie;
+        showForm = true;
+    }
+
+    private void StergePachet(Pachet pk)
+    {
+        pkM.pachete.Remove(pk);
+        if (pachetSelectat?.ID == pk.ID) pachetSelectat = null; // deselecteaza daca e sters
+        ActualizeazaListaLocala();
+    }
+
+    private void SelecteazaPachet(Pachet pk)
+    {
+        pachetSelectat = pk;
+    }
+
+    // --- FILTRARE ---
+
+    private void AplicaFiltru()
+    {
+        if (string.IsNullOrWhiteSpace(filtruText))
+        {
+            ActualizeazaListaLocala();
+            return;
+        }
+
+        if (filtruCriteriu == "Nume")
+        {
+            pacheteAfisate = pkM.pachete.Where(p => p.Denumire.Contains(filtruText, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        else if (filtruCriteriu == "Categorie")
+        {
+            pacheteAfisate = pkM.pachete.Where(p => p.Categorie.Contains(filtruText, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        else if (filtruCriteriu == "Pret")
+        {
+            if (int.TryParse(filtruText, out int maxPret))
+            {
+                pacheteAfisate = pkM.pachete.Where(p => p.Pret <= maxPret).ToList();
+            }
+        }
+    }
+
+    private void ReseteazaFiltru()
+    {
+        filtruText = "";
+        ActualizeazaListaLocala();
+    }
+
+    // --- XML LOAD / SAVE ---
+
+    private void IncarcaDinXmlManual()
+    {
+        pkM.pachete.Clear();
+        IncarcaPacheteDinXml();
+        ActualizeazaListaLocala();
+    }
+
+    private void IncarcaPacheteDinXml()
+    {
+        try
+        {
+            var filePath = Path.Combine(Env.WebRootPath, "Pachete.xml");
+            if (File.Exists(filePath))
+            {
+                var xmlDoc = XDocument.Load(filePath);
+                foreach (var element in xmlDoc.Descendants("Pachet"))
+                {
+                    int id = int.TryParse(element.Element("id")?.Value, out var parsedId) ? parsedId : 0;
+                    string nume = element.Element("denumire")?.Value ?? "Fara denumire";
+                    int codInt = int.TryParse(element.Element("codIntern")?.Value, out var parsedCod) ? parsedCod : 0;
+                    int pretPachet = int.TryParse(element.Element("pret")?.Value, out var parsedPret) ? parsedPret : 0;
+                    string cat = element.Element("categorie")?.Value ?? "";
+
+                    var pk = new Pachet(id, nume, codInt, pretPachet, cat);
+                    pkM.pachete.Add(pk);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Eroare la citirea XML: {ex.Message}");
+        }
+    }
+
+    private void SalveazaInXml()
+    {
+        try
+        {
+            var filePath = Path.Combine(Env.WebRootPath, "Pachete.xml");
+            var xDoc = new XDocument(new XElement("Pachete"));
+
+            foreach (var pk in pkM.pachete)
+            {
+                var xPachet = new XElement("Pachet",
+                    new XElement("id", pk.ID),
+                    new XElement("denumire", pk.Denumire),
+                    new XElement("codIntern", pk.CodIntern),
+                    new XElement("pret", pk.Pret),
+                    new XElement("categorie", pk.Categorie)
+                );
+                xDoc.Root.Add(xPachet);
+            }
+
+            xDoc.Save(filePath);
+            Console.WriteLine("Salvare efectuata cu succes!");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Eroare la salvarea XML: {ex.Message}");
+        }
+    }
+}

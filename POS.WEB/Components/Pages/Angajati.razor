@@ -1,0 +1,78 @@
+﻿@page "/angajati"
+@rendermode InteractiveServer
+@using aplicatie
+@using entitati
+@inject AngajatManager aM
+
+<PageTitle>Angajați POS</PageTitle>
+
+<h2>Gestiune Angajați</h2>
+
+<button class="btn btn-primary mb-3" @onclick="ShowForm">
+    + Adaugă Angajat
+</button>
+
+@if (showForm)
+{
+    <div class="card p-3 mb-3">
+        <input class="form-control mb-2" placeholder="Nume Angajat" @bind="nume" />
+        <input class="form-control mb-2" placeholder="Salariu" @bind="salariu" type="number" />
+        <button class="btn btn-success" @onclick="AdaugaAngajat">Salvează</button>
+        <button class="btn btn-secondary ms-2" @onclick="() => showForm = false">Anulează</button>
+    </div>
+}
+
+@if (angajati.Count == 0)
+{
+    <p>Nu există angajați înregistrați.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Nume</th>
+                <th>Salariu</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var a in angajati)
+            {
+                <tr>
+                    <td>@a.ID</td>
+                    <td>@a.Nume</td>
+                    <td>@a.Salariu RON</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Angajat> angajati = new();
+    private bool showForm = false;
+    private string nume = "";
+    private int salariu = 0;
+
+    protected override void OnInitialized()
+    {
+        angajati = aM.GetAngajati();
+    }
+
+    private void ShowForm()
+    {
+        showForm = true;
+    }
+
+    private void AdaugaAngajat()
+    {
+        var a = new Angajat(
+            angajati.Count + 1,
+            nume,
+            salariu
+        );
+        angajati.Add(a);
+        showForm = false;
+    }
+}

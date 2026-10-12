@@ -1,0 +1,34 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<Pachete>
+	<Pachet>
+		<id>2000</id>
+		<denumire>Pachet Office Complet</denumire>
+		<codIntern>301</codIntern>
+		<pret>450</pret>
+		<categorie>Promotional</categorie>
+	</Pachet>
+
+	<Pachet>
+		<id>2001</id>
+		<denumire>Pachet Gaming Starter</denumire>
+		<codIntern>302</codIntern>
+		<pret>850</pret>
+		<categorie>Gaming</categorie>
+	</Pachet>
+
+	<Pachet>
+		<id>2002</id>
+		<denumire>Pachet Mentenanta Anuala</denumire>
+		<codIntern>303</codIntern>
+		<pret>300</pret>
+		<categorie>Promotional</categorie>
+	</Pachet>
+
+	<Pachet>
+		<id>2003</id>
+		<denumire>Pachet Upgrade PC</denumire>
+		<codIntern>304</codIntern>
+		<pret>600</pret>
+		<categorie>Hardware</categorie>
+	</Pachet>
+</Pachete>

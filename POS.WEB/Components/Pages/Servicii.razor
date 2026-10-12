@@ -1,0 +1,366 @@
+﻿@page "/servicii"
+@rendermode InteractiveServer
+@using aplicatie
+@using entitati
+@using System.Linq
+@using System.IO
+@using System.Xml.Linq
+@inject ServiciiManager sM
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+
+<PageTitle>Servicii POS</PageTitle>
+
+<h2>Gestiune Servicii</h2>
+
+<div class="mb-4 p-3 bg-light border rounded">
+    <h4>Actiuni Date</h4>
+    <button class="btn btn-info me-2" @onclick="IncarcaDinXmlManual">Load din XML</button>
+    <button class="btn btn-warning" @onclick="SalveazaInXml">Save in XML</button>
+</div>
+
+<div class="mb-4 p-3 bg-light border rounded d-flex align-items-center gap-3">
+    <strong>Cautare:</strong>
+    <input class="form-control w-25" placeholder="Text cautat..." @bind="filtruText" />
+    <select class="form-select w-25" @bind="filtruCriteriu">
+        <option value="Nume">Dupa Nume</option>
+        <option value="Categorie">Dupa Categorie</option>
+        <option value="Pret">Dupa Pret (Max)</option>
+        <option value="Durata">Dupa Durata (ore Max)</option>
+    </select>
+    <button class="btn btn-secondary" @onclick="AplicaFiltru">Filtreaza</button>
+    <button class="btn btn-outline-secondary" @onclick="ReseteazaFiltru">Reseteaza</button>
+</div>
+
+<button class="btn btn-primary mb-3" @onclick="ShowAddForm">
+    + Adauga Serviciu
+</button>
+
+@if (showForm)
+{
+    <div class="card p-3 mb-4 border-primary">
+        <h4>@(isEditMode ? "Modifica Serviciul" : "Adauga Serviciu Nou")</h4>
+        <div class="row g-2">
+            <div class="col-md-2">
+                <label>Denumire</label>
+                <input class="form-control" placeholder="Denumire" @bind="denumire" />
+            </div>
+            <div class="col-md-2">
+                <label>Cod Intern</label>
+                <input class="form-control" placeholder="Cod" @bind="codIntern" type="number" />
+            </div>
+            <div class="col-md-2">
+                <label>Pret (RON)</label>
+                <input class="form-control" placeholder="Pret" @bind="pret" type="number" />
+            </div>
+            <div class="col-md-2">
+                <label>Categorie</label>
+                <input class="form-control" placeholder="Categorie" @bind="categorie" list="categoriiListSer" />
+                <datalist id="categoriiListSer">
+                    <option value="Reparatie"></option>
+                    <option value="Mentenanta"></option>
+                    <option value="Consultanta"></option>
+                </datalist>
+            </div>
+            <div class="col-md-2">
+                <label>Durata (ore)</label>
+                <input class="form-control" placeholder="Ore" @bind="extraParam" type="number" />
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-success w-100" @onclick="SalveazaServiciu">Salveaza</button>
+            </div>
+        </div>
+        <div class="mt-2">
+            <button class="btn btn-secondary btn-sm" @onclick="AscundeFormular">Anuleaza</button>
+        </div>
+    </div>
+}
+
+<div class="row">
+    <div class="col-md-8">
+        @if (serviciiAfisate.Count == 0)
+        {
+            <p class="alert alert-warning">Nu exista servicii conform criteriilor...</p>
+        }
+        else
+        {
+            <table class="table table-striped table-hover border">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Id</th>
+                        <th>Denumire</th>
+                        <th>Cod</th>
+                        <th>Pret</th>
+                        <th>Categorie</th>
+                        <th>Durata</th>
+                        <th>Actiuni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in serviciiAfisate)
+                    {
+                        <tr class="@(serviciuSelectat?.ID == s.ID ? "table-active" : "")">
+                            <td>@s.ID</td>
+                            <td>@s.Denumire</td>
+                            <td>@s.CodIntern</td>
+                            <td>@s.Pret RON</td>
+                            <td>@s.Categorie</td>
+                            <td>@s.DurataReparatie ore</td>
+                            <td>
+                                <button class="btn btn-sm btn-info me-1" @onclick="() => SelecteazaServiciu(s)" title="Vezi detalii">Detalii</button>
+                                <button class="btn btn-sm btn-warning me-1" @onclick="() => EditeazaServiciu(s)" title="Modifica">Editeaza</button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => StergeServiciu(s)" title="Șterge">X</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-info">
+            <div class="card-header bg-info text-white">
+                <strong>Detalii / Resurse Serviciu</strong>
+            </div>
+            <div class="card-body">
+                @if (serviciuSelectat == null)
+                {
+                    <p class="text-muted">Selecteaza un serviciu din lista (Detalii) pentru detalii.</p>
+                }
+                else
+                {
+                    <h5 class="card-title">@serviciuSelectat.Denumire (ID: @serviciuSelectat.ID)</h5>
+                    <hr />
+                    <p><strong>Categorie:</strong> @serviciuSelectat.Categorie</p>
+                    <p><strong>Timp Estimat:</strong> @serviciuSelectat.DurataReparatie ore</p>
+
+                    <label class="form-label mt-2"><strong>Etape / Echipamente Necesare:</strong></label>
+                    <select class="form-select" size="5" aria-label="Etape serviciu">
+                        <option disabled>-- Lista demonstrativa --</option>
+                        <option>1. Diagnoza initiala</option>
+                        <option>2. Alocare tehnician</option>
+                        <option>3. Executie procedura (@serviciuSelectat.DurataReparatie ore)</option>
+                        <option>4. Testare finala</option>
+                    </select>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Serviciu> serviciiAfisate = new();
+    private Serviciu serviciuSelectat;
+
+    // Variabile formular
+    private bool showForm = false;
+    private bool isEditMode = false;
+    private int editId = 0;
+
+    private string denumire = "";
+    private int codIntern = 0;
+    private int pret = 0;
+    private string categorie = "";
+    private int extraParam = 0; // durata reparatie
+
+    // Variabile filtrare
+    private string filtruText = "";
+    private string filtruCriteriu = "Nume";
+
+    protected override void OnInitialized()
+    {
+        if (!sM.elemente.OfType<Serviciu>().Any())
+        {
+            IncarcaServiciiDinXml();
+        }
+        ActualizeazaListaLocala();
+    }
+
+    // --- LOGICA CRUD ---
+
+    private void ActualizeazaListaLocala()
+    {
+        serviciiAfisate = sM.elemente.OfType<Serviciu>().ToList();
+    }
+
+    private void ShowAddForm()
+    {
+        isEditMode = false;
+        ResetForm();
+        showForm = true;
+    }
+
+    private void AscundeFormular()
+    {
+        showForm = false;
+    }
+
+    private void ResetForm()
+    {
+        denumire = "";
+        codIntern = 0;
+        pret = 0;
+        categorie = "";
+        extraParam = 0;
+    }
+
+    private void SalveazaServiciu()
+    {
+        if (isEditMode)
+        {
+            var serviciuModificat = sM.elemente.OfType<Serviciu>().FirstOrDefault(s => s.ID == editId);
+            if (serviciuModificat != null)
+            {
+                serviciuModificat.Denumire = denumire;
+                serviciuModificat.CodIntern = codIntern;
+                serviciuModificat.Pret = pret;
+                serviciuModificat.Categorie = categorie;
+                serviciuModificat.DurataReparatie = extraParam;
+            }
+        }
+        else
+        {
+            int nouId = sM.elemente.OfType<Serviciu>().Any()
+                        ? sM.elemente.OfType<Serviciu>().Max(s => s.ID) + 1
+                        : 1000;
+
+            var s = new Serviciu(nouId, denumire, codIntern, pret, categorie, extraParam);
+            sM.elemente.Add(s);
+        }
+
+        ActualizeazaListaLocala();
+        AscundeFormular();
+    }
+
+    private void EditeazaServiciu(Serviciu s)
+    {
+        isEditMode = true;
+        editId = s.ID;
+        denumire = s.Denumire;
+        codIntern = s.CodIntern;
+        pret = s.Pret;
+        categorie = s.Categorie;
+        extraParam = s.DurataReparatie;
+        showForm = true;
+    }
+
+    private void StergeServiciu(Serviciu s)
+    {
+        sM.elemente.Remove(s);
+        if (serviciuSelectat?.ID == s.ID) serviciuSelectat = null; // deselecteaza daca a fost sters
+        ActualizeazaListaLocala();
+    }
+
+    private void SelecteazaServiciu(Serviciu s)
+    {
+        serviciuSelectat = s;
+    }
+
+    // --- FILTRARE ---
+
+    private void AplicaFiltru()
+    {
+        if (string.IsNullOrWhiteSpace(filtruText))
+        {
+            ActualizeazaListaLocala();
+            return;
+        }
+
+        var toateServiciile = sM.elemente.OfType<Serviciu>();
+
+        if (filtruCriteriu == "Nume")
+        {
+            serviciiAfisate = toateServiciile.Where(s => s.Denumire.Contains(filtruText, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        else if (filtruCriteriu == "Categorie")
+        {
+            serviciiAfisate = toateServiciile.Where(s => s.Categorie.Contains(filtruText, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        else if (filtruCriteriu == "Pret")
+        {
+            if (int.TryParse(filtruText, out int maxPret))
+            {
+                serviciiAfisate = toateServiciile.Where(s => s.Pret <= maxPret).ToList();
+            }
+        }
+        else if (filtruCriteriu == "Durata")
+        {
+            if (int.TryParse(filtruText, out int maxDurata))
+            {
+                serviciiAfisate = toateServiciile.Where(s => s.DurataReparatie <= maxDurata).ToList();
+            }
+        }
+    }
+
+    private void ReseteazaFiltru()
+    {
+        filtruText = "";
+        ActualizeazaListaLocala();
+    }
+
+    // --- XML LOAD / SAVE ---
+
+    private void IncarcaDinXmlManual()
+    {
+        sM.elemente.RemoveAll(e => e is Serviciu);
+        IncarcaServiciiDinXml();
+        ActualizeazaListaLocala();
+    }
+
+    private void IncarcaServiciiDinXml()
+    {
+        try
+        {
+            var filePath = Path.Combine(Env.WebRootPath, "Servicii.xml");
+            if (File.Exists(filePath))
+            {
+                var xmlDoc = XDocument.Load(filePath);
+                foreach (var element in xmlDoc.Descendants("Serviciu"))
+                {
+                    int id = int.TryParse(element.Element("id")?.Value, out var parsedId) ? parsedId : 0;
+                    string nume = element.Element("denumire")?.Value ?? "Fara denumire";
+                    int codInt = int.TryParse(element.Element("codIntern")?.Value, out var parsedCod) ? parsedCod : 0;
+                    int pretServiciu = int.TryParse(element.Element("pret")?.Value, out var parsedPret) ? parsedPret : 0;
+                    string cat = element.Element("categorie")?.Value ?? "";
+                    int durata = int.TryParse(element.Element("durataReparatiei")?.Value, out var parsedDurata) ? parsedDurata : 0;
+
+                    var s = new Serviciu(id, nume, codInt, pretServiciu, cat, durata);
+                    sM.elemente.Add(s);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Eroare la citirea XML: {ex.Message}");
+        }
+    }
+
+    private void SalveazaInXml()
+    {
+        try
+        {
+            var filePath = Path.Combine(Env.WebRootPath, "Servicii.xml");
+            var xDoc = new XDocument(new XElement("Servicii"));
+
+            foreach (var s in sM.elemente.OfType<Serviciu>())
+            {
+                var xServiciu = new XElement("Serviciu",
+                    new XElement("id", s.ID),
+                    new XElement("denumire", s.Denumire),
+                    new XElement("codIntern", s.CodIntern),
+                    new XElement("pret", s.Pret),
+                    new XElement("categorie", s.Categorie),
+                    new XElement("durataReparatiei", s.DurataReparatie)
+                );
+                xDoc.Root.Add(xServiciu);
+            }
+
+            xDoc.Save(filePath);
+            Console.WriteLine("Salvare efectuata cu succes!");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Eroare la salvarea XML: {ex.Message}");
+        }
+    }
+}

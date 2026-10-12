@@ -1,0 +1,118 @@
+.page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background-color: #f4f6f9;
+    min-height: 100vh;
+}
+
+main {
+    flex: 1;
+}
+
+/* Sidebar modern */
+.sidebar {
+    background: linear-gradient(180deg, #182848 0%, #4b6cb7 100%);
+    box-shadow: 2px 0 10px rgba(0,0,0,0.15);
+}
+
+/* Top bar */
+.top-row {
+    background-color: violet;
+    border-bottom: 1px solid #e4e4e4;
+    justify-content: flex-end;
+    height: 4rem;
+    display: flex;
+    align-items: center;
+    padding-right: 1.5rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+    .top-row ::deep a,
+    .top-row ::deep .btn-link {
+        white-space: nowrap;
+        margin-left: 1.5rem;
+        text-decoration: none;
+        color: #444;
+        font-weight: 500;
+    }
+
+        .top-row ::deep a:hover,
+        .top-row ::deep .btn-link:hover {
+            color: #0d6efd;
+        }
+
+        .top-row ::deep a:first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+/* Mobile */
+@media (max-width: 640.98px) {
+
+    .top-row {
+        justify-content: space-between;
+        padding-left: 1rem;
+    }
+
+        .top-row ::deep a,
+        .top-row ::deep .btn-link {
+            margin-left: 0;
+        }
+}
+
+/* Desktop */
+@media (min-width: 641px) {
+
+    .page {
+        flex-direction: row;
+    }
+
+    .sidebar {
+        width: 260px;
+        height: 100vh;
+        position: sticky;
+        top: 0;
+    }
+
+    .top-row {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+
+        .top-row.auth ::deep a:first-child {
+            flex: 1;
+            text-align: right;
+            width: 0;
+        }
+
+    .top-row,
+    article {
+        padding-left: 2rem !important;
+        padding-right: 2rem !important;
+    }
+
+    article {
+        padding-top: 2rem;
+    }
+}
+
+/* Error UI */
+#blazor-error-ui {
+    background: #fff3cd;
+    bottom: 0;
+    box-shadow: 0 -1px 6px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.75rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 1rem;
+        top: 0.5rem;
+    }

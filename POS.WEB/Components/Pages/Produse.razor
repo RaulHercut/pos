@@ -1,0 +1,367 @@
+﻿@page "/produse"
+@rendermode InteractiveServer
+
+@using aplicatie
+@using entitati
+@using System.Xml.Linq
+@using System.IO
+@inject ProduseManager pM
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+
+<PageTitle>Produse POS</PageTitle>
+
+<h2>Gestiune Produse</h2>
+
+<div class="mb-4 p-3 bg-light border rounded">
+    <h4>Actiuni Date</h4>
+    <button class="btn btn-info me-2" @onclick="IncarcaDinXmlManual">Load din XML</button>
+    <button class="btn btn-warning" @onclick="SalveazaInXml">Save in XML</button>
+</div>
+
+<div class="mb-4 p-3 bg-light border rounded d-flex align-items-center gap-3">
+    <strong>Cautare:</strong>
+    <input class="form-control w-25" placeholder="Text cautat..." @bind="filtruText" />
+    <select class="form-select w-25" @bind="filtruCriteriu">
+        <option value="Nume">Dupa Nume</option>
+        <option value="Categorie">Dupa Categorie</option>
+        <option value="Producator">Dupa Producator</option>
+        <option value="Pret">Dupa Pret (Max)</option>
+    </select>
+    <button class="btn btn-secondary" @onclick="AplicaFiltru">Filtreaza</button>
+    <button class="btn btn-outline-secondary" @onclick="ReseteazaFiltru">Reseteaza</button>
+</div>
+
+<button class="btn btn-primary mb-3" @onclick="ShowAddForm">
+    + Adauga Produs
+</button>
+
+@if (showForm)
+{
+    <div class="card p-3 mb-4 border-primary">
+        <h4>@(isEditMode ? "Modifica Produsul" : "Adauga Produs Nou")</h4>
+        <div class="row g-2">
+            <div class="col-md-2">
+                <label>Denumire</label>
+                <input class="form-control" placeholder="Denumire" @bind="denumire" />
+            </div>
+            <div class="col-md-2">
+                <label>Cod Intern</label>
+                <input class="form-control" placeholder="Cod" @bind="codIntern" type="number" />
+            </div>
+            <div class="col-md-2">
+                <label>Pret (RON)</label>
+                <input class="form-control" placeholder="Pret" @bind="pret" type="number" />
+            </div>
+            <div class="col-md-2">
+                <label>Categorie</label>
+                <input class="form-control" placeholder="Categorie" @bind="categorie" list="categoriiListProd" />
+                <datalist id="categoriiListProd">
+                    <option value="IT"></option>
+                    <option value="Birotica"></option>
+                    <option value="Accesorii"></option>
+                </datalist>
+            </div>
+            <div class="col-md-2">
+                <label>Producator</label>
+                <input class="form-control" placeholder="Producator" @bind="producator" />
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-success w-100" @onclick="SalveazaProdus">Salveaza</button>
+            </div>
+        </div>
+        <div class="mt-2">
+            <button class="btn btn-secondary btn-sm" @onclick="AscundeFormular">Anuleaza</button>
+        </div>
+    </div>
+}
+
+<div class="row">
+    <div class="col-md-8">
+        @if (produseAfisate.Count == 0)
+        {
+            <p class="alert alert-warning">Nu exista produse conform criteriilor...</p>
+        }
+        else
+        {
+            <table class="table table-striped table-hover border">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Id</th>
+                        <th>Denumire</th>
+                        <th>Cod</th>
+                        <th>Pret</th>
+                        <th>Categorie</th>
+                        <th>Producator</th>
+                        <th>Actiuni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in produseAfisate)
+                    {
+                        <tr class="@(produsSelectat?.ID == p.ID ? "table-active" : "")">
+                            <td>@p.ID</td>
+                            <td>@p.Denumire</td>
+                            <td>@p.CodIntern</td>
+                            <td>@p.Pret RON</td>
+                            <td>@p.Categorie</td>
+                            <td>@p.Producator</td>
+                            <td>
+                                <button class="btn btn-sm btn-info me-1" @onclick="() => SelecteazaProdus(p)" title="Vezi specificații">Detalii</button>
+                                <button class="btn btn-sm btn-warning me-1" @onclick="() => EditeazaProdus(p)" title="Modifică">Editeaza</button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => StergeProdus(p)" title="Șterge">X</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-info">
+            <div class="card-header bg-info text-white">
+                <strong>Specificatii Tehnice / Detalii</strong>
+            </div>
+            <div class="card-body">
+                @if (produsSelectat == null)
+                {
+                    <p class="text-muted">Selecteaza un produs din lista (Detalii) pentru detalii.</p>
+                }
+                else
+                {
+                    <h5 class="card-title">@produsSelectat.Denumire</h5>
+                    <h6 class="card-subtitle mb-2 text-muted">ID: @produsSelectat.ID | Cod: @produsSelectat.CodIntern</h6>
+                    <hr />
+                    <p><strong>Brand:</strong> @produsSelectat.Producator</p>
+                    <p><strong>Clasă:</strong> @produsSelectat.Categorie</p>
+
+                    <label class="form-label mt-2"><strong>Atribute / Conținut cutie:</strong></label>
+                    <select class="form-select" size="5" aria-label="Specificatii produs">
+                        <option disabled>-- Specificatii demonstrative --</option>
+                        <option>Manual de utilizare inclus</option>
+                        <option>Certificat de garantie (24 luni)</option>
+                        <option>Ambalaj original @produsSelectat.Producator</option>
+                        <option>Verificare calitate: OK</option>
+                    </select>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Produs> produseAfisate = new();
+    private Produs produsSelectat;
+
+    // Variabile formular
+    private bool showForm = false;
+    private bool isEditMode = false;
+    private int editId = 0;
+
+    private string denumire = "";
+    private int codIntern = 0;
+    private int pret = 0;
+    private string categorie = "";
+    private string producator = "";
+
+    // Variabile filtrare
+    private string filtruText = "";
+    private string filtruCriteriu = "Nume";
+
+    protected override void OnInitialized()
+    {
+        // Încarea datelor daca lista din manager este goala
+        if (!pM.elemente.OfType<Produs>().Any())
+        {
+            IncarcaProduseDinXml();
+        }
+        ActualizeazaListaLocala();
+    }
+
+    // --- LOGICA CRUD ---
+
+    private void ActualizeazaListaLocala()
+    {
+        produseAfisate = pM.elemente.OfType<Produs>().ToList();
+    }
+
+    private void ShowAddForm()
+    {
+        isEditMode = false;
+        ResetForm();
+        showForm = true;
+    }
+
+    private void AscundeFormular()
+    {
+        showForm = false;
+    }
+
+    private void ResetForm()
+    {
+        denumire = "";
+        codIntern = 0;
+        pret = 0;
+        categorie = "";
+        producator = "";
+    }
+
+    private void SalveazaProdus()
+    {
+        if (isEditMode)
+        {
+            var produsModificat = pM.elemente.OfType<Produs>().FirstOrDefault(p => p.ID == editId);
+            if (produsModificat != null)
+            {
+                produsModificat.Denumire = denumire;
+                produsModificat.CodIntern = codIntern;
+                produsModificat.Pret = pret;
+                produsModificat.Categorie = categorie;
+                produsModificat.Producator = producator;
+            }
+        }
+        else
+        {
+            // ID generat pe baza produselor existente
+            int nouId = pM.elemente.OfType<Produs>().Any()
+                        ? pM.elemente.OfType<Produs>().Max(p => p.ID) + 1
+                        : 100;
+
+            var p = new Produs(nouId, denumire, codIntern, pret, categorie, producator);
+            pM.elemente.Add(p);
+        }
+
+        ActualizeazaListaLocala();
+        AscundeFormular();
+    }
+
+    private void EditeazaProdus(Produs p)
+    {
+        isEditMode = true;
+        editId = p.ID;
+        denumire = p.Denumire;
+        codIntern = p.CodIntern;
+        pret = p.Pret;
+        categorie = p.Categorie;
+        producator = p.Producator;
+        showForm = true;
+    }
+
+    private void StergeProdus(Produs p)
+    {
+        pM.elemente.Remove(p);
+        if (produsSelectat?.ID == p.ID) produsSelectat = null; // deselecteaza
+        ActualizeazaListaLocala();
+    }
+
+    private void SelecteazaProdus(Produs p)
+    {
+        produsSelectat = p;
+    }
+
+    // --- FILTRARE ---
+
+    private void AplicaFiltru()
+    {
+        if (string.IsNullOrWhiteSpace(filtruText))
+        {
+            ActualizeazaListaLocala();
+            return;
+        }
+
+        var toateProdusele = pM.elemente.OfType<Produs>();
+
+        if (filtruCriteriu == "Nume")
+        {
+            produseAfisate = toateProdusele.Where(p => p.Denumire.Contains(filtruText, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        else if (filtruCriteriu == "Categorie")
+        {
+            produseAfisate = toateProdusele.Where(p => p.Categorie.Contains(filtruText, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        else if (filtruCriteriu == "Producator")
+        {
+            produseAfisate = toateProdusele.Where(p => p.Producator.Contains(filtruText, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        else if (filtruCriteriu == "Pret")
+        {
+            if (int.TryParse(filtruText, out int maxPret))
+            {
+                produseAfisate = toateProdusele.Where(p => p.Pret <= maxPret).ToList();
+            }
+        }
+    }
+
+    private void ReseteazaFiltru()
+    {
+        filtruText = "";
+        ActualizeazaListaLocala();
+    }
+
+    // --- XML LOAD / SAVE ---
+
+    private void IncarcaDinXmlManual()
+    {
+        // Goleste doar produsele
+        pM.elemente.RemoveAll(e => e is Produs);
+        IncarcaProduseDinXml();
+        ActualizeazaListaLocala();
+    }
+
+    private void IncarcaProduseDinXml()
+    {
+        try
+        {
+            var filePath = Path.Combine(Env.WebRootPath, "Produse.xml");
+            if (File.Exists(filePath))
+            {
+                var xmlDoc = XDocument.Load(filePath);
+                foreach (var element in xmlDoc.Descendants("Produs"))
+                {
+                    int id = int.TryParse(element.Element("id")?.Value, out var parsedId) ? parsedId : 0;
+                    string nume = element.Element("denumire")?.Value ?? "Fără denumire";
+                    int codInt = int.TryParse(element.Element("codIntern")?.Value, out var parsedCod) ? parsedCod : 0;
+                    int pretProd = int.TryParse(element.Element("pret")?.Value, out var parsedPret) ? parsedPret : 0;
+                    string cat = element.Element("categorie")?.Value ?? "";
+                    string prod = element.Element("producator")?.Value ?? "";
+
+                    var p = new Produs(id, nume, codInt, pretProd, cat, prod);
+                    pM.elemente.Add(p);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Eroare la citirea XML: {ex.Message}");
+        }
+    }
+
+    private void SalveazaInXml()
+    {
+        try
+        {
+            var filePath = Path.Combine(Env.WebRootPath, "Produse.xml");
+            var xDoc = new XDocument(new XElement("Produse"));
+
+            foreach (var p in pM.elemente.OfType<Produs>())
+            {
+                var xProdus = new XElement("Produs",
+                    new XElement("id", p.ID),
+                    new XElement("denumire", p.Denumire),
+                    new XElement("codIntern", p.CodIntern),
+                    new XElement("pret", p.Pret),
+                    new XElement("categorie", p.Categorie),
+                    new XElement("producator", p.Producator)
+                );
+                xDoc.Root.Add(xProdus);
+            }
+
+            xDoc.Save(filePath);
+            Console.WriteLine("Salvare efectuata cu succes!");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Eroare la salvarea XML: {ex.Message}");
+        }
+    }
+}
